@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>denisxit Aimlock</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      background: transparent;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .floating-panel {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #38bdf8;
+      border-radius: 18px;
+      padding: 18px 20px;
+      width: 310px;
+      color: #f8fafc;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      color: #38bdf8;
+      letter-spacing: 1.5px;
+    }
+
+    .toggle-btn {
+      padding: 6px 14px;
+      border: none;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background-color: #334155;
+      color: #94a3b8;
+    }
+
+    .toggle-btn.active {
+      background-color: #22c55e;
+      color: #052e16;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
+    }
+
+    .control-area {
+      transition: opacity 0.2s ease;
+    }
+
+    .control-area.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Pilihan Aplikasi Target */
+    .target-box {
+      margin-bottom: 12px;
+    }
+
+    .target-label {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #locked-val {
+      color: #38bdf8;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+
+    /* Tombol Koneksi Tidak Langsung (Launch App) */
+    .btn-connect {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: background 0.2s;
+    }
+
+    .btn-connect:active {
+      background: #0369a1;
+      transform: scale(0.98);
+    }
+
+    .disclaimer-box {
+      width: 100%;
+      padding: 10px;
+      background: #0f172a;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      text-align: center;
+      margin-bottom: 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .status-bar {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="floating-panel">
+    <div class="header">
+      <span class="brand">denisxit</span>
+      <button id="power-btn" class="toggle-btn">OFF</button>
+    </div>
+
+    <div id="control-area" class="control-area disabled">
+      <!-- Pilihan Target Aplikasi -->
+      <div class="target-box">
+        <label class="target-label" for="app-target">Target Aplikasi:</label>
+        <select id="app-target">
+          <option value="com.dts.freefireth">Free Fire (Biasa)</option>
+          <option value="com.dts.freefiremax">Free Fire MAX</option>
+        </select>
+      </div>
+
+      <!-- Slider Locked (aimlock) -->
+      <div class="control-row">
+        <span>Locked (aimlock)</span>
+        <span id="locked-val">0</span>
+      </div>
+      <input type="range" id="locked-slider" min="0" max="100" value="0">
+
+      <!-- Tombol Koneksi Tidak Langsung -->
+      <button id="connect-btn" class="btn-connect">Hubungkan & Buka Aplikasi</button>
+    </div>
+
+    <div class="disclaimer-box">
+      hanya pelicin bukan apk lock kepala
+    </div>
+
+    <div class="status-bar" id="status-text">Status: Nonaktif (Tekan OFF untuk mulai)</div>
+  </div>
+
+  <script>
+    const powerBtn = document.getElementById('power-btn');
+    const controlArea = document.getElementById('control-area');
+    const appTarget = document.getElementById('app-target');
+    const slider = document.getElementById('locked-slider');
+    const lockedVal = document.getElementById('locked-val');
+    const connectBtn = document.getElementById('connect-btn');
+    const statusText = document.getElementById('status-text');
+
+    let isActive = false;
+
+    // Fungsi Notifikasi Layar HP
+    async function triggerNotification(title, message) {
+      if (window.DenisxitNative && typeof window.DenisxitNative.showNotification === 'function') {
+        window.DenisxitNative.showNotification(title, message);
+        return;
+      }
+
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          new Notification(title, { body: message });
+        } else if (Notification.permission !== 'denied') {
+          const permission = await Notification.requestPermission();
+          if (permission === 'granted') {
+            new Notification(title, { body: message });
+          }
+        }
+      }
+    }
+
+    // Tombol Sakelar ON / OFF
+    powerBtn.addEventListener('click', function () {
+      isActive = !isActive;
+      const val = parseInt(slider.value, 10);
+      const multiplier = 1 + (val / 100) * 2;
+
+      if (isActive) {
+        powerBtn.textContent = 'ON';
+        powerBtn.classList.add('active');
+        controlArea.classList.remove('disabled');
+        statusText.textContent = `AKTIF | Aimlock: ${val} (${multiplier.toFixed(2)}x)`;
+
+        if (window.DenisxitNative && typeof window.DenisxitNative.setServiceState === 'function') {
+          window.DenisxitNative.setServiceState(true, val, multiplier);
+        }
+
+        triggerNotification(
+          'denisxit Aktif',
+          `Overlay siap digunakan (Aimlock: ${val} | ${multiplier.toFixed(2)}x)`
+        );
+      } else {
+        powerBtn.textContent = 'OFF';
+        powerBtn.classList.remove('active');
+        controlArea.classList.add('disabled');
+        statusText.textContent = 'Status: Nonaktif (Tekan OFF untuk mulai)';
+
+        if (window.DenisxitNative && typeof window.DenisxitNative.setServiceState === 'function') {
+          window.DenisxitNative.setServiceState(false, 0, 1.0);
+        }
+      }
+    });
+
+    // Pengaturan Slider Locked (aimlock)
+    slider.addEventListener('input', function () {
+      if (!isActive) return;
+
+      const val = parseInt(this.value, 10);
+      lockedVal.textContent = val;
+
+      const multiplier = 1 + (val / 100) * 2;
+      statusText.textContent = `AKTIF | Aimlock: ${val} (${multiplier.toFixed(2)}x)`;
+
+      if (window.DenisxitNative && typeof window.DenisxitNative.setTouchSensitivity === 'function') {
+        window.DenisxitNative.setTouchSensitivity(val, multiplier);
+      }
+    });
+
+    // Tombol Koneksi Tidak Langsung ke Aplikasi Target (misal: FF)
+    connectBtn.addEventListener('click', function () {
+      if (!isActive) return;
+
+      const packageName = appTarget.value;
+      const appName = appTarget.options[appTarget.selectedIndex].text;
+      const val = parseInt(slider.value, 10);
+
+      statusText.textContent = `Menghubungkan ke ${appName}...`;
+
+      // Mengirim perintah ke Android Native untuk membuka aplikasi via Package Name
+      if (window.DenisxitNative && typeof window.DenisxitNative.launchTargetApp === 'function') {
+        window.DenisxitNative.launchTargetApp(packageName, val);
+        triggerNotification(
+          `Terhubung: ${appName}`,
+          `Panel denisxit berjalan di latar depan (Aimlock: ${val})`
+        );
+      } else {
+        // Fallback jika hanya dibuka di browser biasa (bukan APK)
+        statusText.textContent = `Mode Browser: Tidak bisa membuka ${packageName} tanpa APK`;
+      }
+    });
+  </script>
+
+</body>
+</html>
